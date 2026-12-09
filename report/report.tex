@@ -1,99 +1,107 @@
-\documentclass[10pt,a4paper]{article}
+\documentclass[10pt]{article}
+
+\usepackage[a4paper, left=2.0cm, right=2.0cm, top=1.85cm, bottom=1.7cm]{geometry}
 \usepackage[UTF8,fontset=fandol]{ctex}
-\usepackage[a4paper,top=1.25cm,bottom=1.15cm,left=1.55cm,right=1.55cm]{geometry}
-\usepackage{amsmath}
+\usepackage{amsmath,amsfonts,graphicx,amssymb,bm}
 \usepackage{booktabs}
-\usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{hyperref}
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{microtype}
+\usepackage{fancyhdr}
 
-\definecolor{ink}{HTML}{1A1D1F}
 \definecolor{accent}{HTML}{3D6B2F}
-\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent,citecolor=accent}
-\titleformat{\section}{\normalfont\large\bfseries\color{ink}}{\thesection}{0.5em}{}
+\hypersetup{colorlinks=true, linkcolor=accent, urlcolor=accent, citecolor=accent}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.5em}{}
 \titlespacing*{\section}{0pt}{5pt}{2pt}
-\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.4em}{}
-\titlespacing*{\subsection}{0pt}{3pt}{1pt}
 \setlength{\parindent}{2em}
 \setlength{\parskip}{1pt}
 \linespread{1.0}
-\setlist[itemize]{leftmargin=1.5em,itemsep=0.5pt,topsep=1pt,parsep=0pt}
 \pagestyle{empty}
+\renewcommand{\emph}[1]{{\kaishu #1}}
+
+% 报告表头信息：姓名、学号、班级请按需填写
+\newcommand{\experiName}{基于 Vibe Coding 的股票行情系统}
+\newcommand{\supervisor}{李润楠}
+\newcommand{\name}{}
+\newcommand{\studentNum}{}
+\newcommand{\class}{}
+\newcommand{\dateYear}{2026}
+\newcommand{\dateMonth}{12}
+\newcommand{\dateDay}{10}
 
 \begin{document}
-\fontsize{9.6pt}{11.5pt}\selectfont
+\fontsize{9.8pt}{11.8pt}\selectfont
 
 \begin{center}
-  {\Large\bfseries Stocklens：基于 Vibe Coding 的前后端分离股票行情系统}\\[2pt]
-  {\small 北京邮电大学 \quad Vibe Coding 课程作业 \quad 2026 年 12 月}\\[1pt]
-  {\small 代码仓库：\url{https://github.com/mingrent39-a11y/stocklens} \quad
-   在线演示：\url{http://bupt.ibyteai.com:22957/}}
+    {\LARGE \bfseries 《\,自\,然\,语\,言\,处\,理\,》\,实\,践\,报\,告}
 \end{center}
 
-\vspace{-3pt}
-\noindent\colorbox{gray!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
-\small\textbf{摘要：}本文用 Vibe Coding 方式完成一个前后端分离的股票行情系统。
-前端输入股票代码，FastAPI 后端返回经 SHA-256 校验的日线快照，前端以 Canvas 绘制走势并展示来源；
-系统另提供 20 日窗口的趋势、低波动与小回撤三种规则选股。9 个接口测试全部通过，
-查询与选股接口的 $p_{95}$ 延迟分别为 0.69\,ms 与 1.30\,ms，并已部署到课程服务器长期运行。}}
+\begin{center}\small
+    \emph{实践名称}\underline{\makebox[18.5em][c]{\experiName}}
+    \emph{指导教师}\underline{\makebox[5em][c]{\supervisor}}\\[2pt]
+    \emph{姓名}\underline{\makebox[4.5em][c]{\name}}
+    \emph{学号}\underline{\makebox[6.6em][c]{\studentNum}}
+    \emph{实践日期}\underline{\makebox[2.6em][c]{\dateYear}}\emph{年}%
+    \underline{\makebox[1.8em][c]{\dateMonth}}\emph{月}%
+    \underline{\makebox[1.8em][c]{\dateDay}}\emph{日}\hspace{0.7em}
+    \emph{成绩评定}\underline{\hspace{2.6em}}\\[2pt]
+    \rule{\textwidth}{0.15em}
+\end{center}
+
+\begin{center}
+    {\large \bfseries 第一部分\quad 系统设计与实现}\\[1pt]
+    {\footnotesize 代码仓库：\url{https://github.com/mingrent39-a11y/stocklens}\quad
+     在线演示：\url{http://bupt.ibyteai.com:22957/}}
+\end{center}
 
 \section{引言}
 
-股票行情查询是理解 Web 前后端协作的典型场景：输入是用户代码，输出是结构化行情，
-中间包含参数校验、远程数据、缓存与可视化。课程要求跑通``前端输入 $\rightarrow$ 后端返回 $\rightarrow$ 前端展示''
-的完整链路，并给出可访问的代码仓库与在线地址。传统手写方式需要在前端框架、后端路由、
-数据格式和部署配置之间反复切换；本文采用 Vibe Coding——由人拆解需求、审阅与验证，
-由 AI 生成实现——把精力集中在接口契约、数据可信度与验收标准上。
-
-本文的贡献：(1) 零构建前端 + FastAPI 后端的可运行系统，覆盖查询、走势与选股；
-(2) 由 pytest 接口测试与浏览器端到端检查组成的验证流程；(3) 校园服务器上的 systemd 长期部署。
+股票行情查询把用户输入、远程数据、参数校验与可视化串在一条链路上，是理解前后端协作的合适载体。
+课程要求跑通``前端输入 $\rightarrow$ 后端返回 $\rightarrow$ 前端展示''，并交付代码仓库与在线地址。
+本文采用 Vibe Coding：人负责拆解需求、审阅与验收，AI 负责生成实现，
+把精力集中在接口契约、数据可信度与可复现验证上。系统的贡献是：
+(1) 零构建前端 + FastAPI 后端的可运行系统；(2) 由 pytest 与浏览器端到端检查组成的验证流程；
+(3) 校园服务器上的 systemd 长期部署。
 
 \section{方法}
 
 \subsection{总体架构}
-系统前后端分离。前端为 \texttt{public/} 下的原生 HTML/CSS/JavaScript，
-通过 \texttt{fetch} 调用 \texttt{/api/*}，用 Canvas 2D 绘制收盘走势，不依赖打包工具；
-后端为 \texttt{app/main.py} 中的 FastAPI 应用，负责路由、校验、快照读取与选股计算；
-数据层为 \texttt{app/data/} 中 7 个标的各 20 条收盘快照，附来源 URL 与 \texttt{history\_sha256}。
+前端为 \texttt{public/} 下的原生 HTML/CSS/JS，通过 \texttt{fetch} 调用 \texttt{/api/*}，
+用 Canvas 2D 绘制收盘走势，无打包步骤；后端为 \texttt{app/main.py} 中的 FastAPI 应用；
+数据层为 \texttt{app/data/} 中 7 个标的各 20 条收盘快照，附来源 URL 与 SHA-256。
 本地模式用 SQLite 保存账户与选股结果，公开演示以 \texttt{STOCKLENS\_AUTH=off} 关闭，
-部署不依赖可写数据库。前后端仅通过 JSON 通信，可用 \texttt{STOCKLENS\_API\_BASE}
+部署不依赖可写数据库。前后端只通过 JSON 通信，可用 \texttt{STOCKLENS\_API\_BASE}
 与 \texttt{STOCKLENS\_CORS\_ORIGINS} 拆分为两个域名部署。
 
 \subsection{接口契约与数据可信度}
-核心接口为 \texttt{GET /api/catalog}（标的目录与策略元数据）、
-\texttt{GET /api/stocks/\{code\}}（最新收盘、20 条日线、来源与质量标记）和
-\texttt{POST /api/screen}（策略与市场，返回候选、指标、理由与风险）。
-错误统一为 \texttt{\{"error": "..."\}}，以 400/404/503 区分格式错误、未收录与数据不可用。
-后端启动时校验快照 SHA-256，只有 \texttt{source\_checked} 的数据才进入选股，
-避免把演示数据当成真实行情。为兼容课程提供的连通性测试，系统还实现了
-\texttt{GET /health} 与 \texttt{POST /echo}。
+\texttt{GET /api/catalog} 返回标的与策略元数据；\texttt{GET /api/stocks/\{code\}}
+返回最新收盘、20 条日线、来源与质量标记；\texttt{POST /api/screen} 接收策略与市场，
+返回候选、指标、理由与风险。错误统一为 \texttt{\{"error": ...\}}，
+以 400/404/503 区分格式错误、未收录与数据不可用。启动时校验快照 SHA-256，
+只有 \texttt{source\_checked} 数据进入选股；另实现 \texttt{/health} 与 \texttt{/echo}
+以兼容课程连通性测试。
 
 \subsection{规则选股}
-对每只股票取最近 20 条收盘价 $c_1,\dots,c_{20}$，计算区间涨跌
-$r=100(c_{20}/c_1-1)$、日涨跌波动率 $\sigma$（19 个日收益的总体标准差）
-与最大回撤 $d=\max_t 100(1-c_t/\max_{i\le t}c_i)$。
-趋势策略保留 $r>0$ 并按 $r$ 降序，低波动按 $\sigma$ 升序，小回撤按 $d$ 升序，
-各取前三；候选卡片给出指标、排名依据、风险提示与来源链接。
+对每只股票取最近 20 条收盘价，计算区间涨跌 $r$、日收益波动率 $\sigma$
+与最大回撤 $d=\max_t 100(1-c_t/\max_{i\le t}c_i)$。趋势策略保留 $r>0$ 并按 $r$ 降序，
+低波动按 $\sigma$ 升序，小回撤按 $d$ 升序，各取前三；候选卡片给出指标、排名依据、风险与来源。
 
 \section{实验}
 
-\subsection{环境与功能验证}
 本地为 macOS + Python 3.9.6 + Chrome；线上为 Ubuntu 22.04 + Python 3.10.12，
 uvicorn 监听 \texttt{0.0.0.0:22957}，由 systemd 用户服务守护并开启 linger。
-表~\ref{tab:verify} 汇总验证结果：\texttt{pytest} 的 9 个用例覆盖查询、指数别名、
-非法代码、公开选股、参数校验、回显与注册/登录/结果缓存，全部通过；
-浏览器端到端检查依次完成默认查询（600519）、切换 AAPL（345.87 USD）与生成 3 只候选，
-控制台无错误。
+\texttt{pytest} 的 9 个用例覆盖查询、指数别名、非法代码、公开选股、参数校验、回显与
+注册/登录/结果缓存，全部通过；浏览器端到端依次完成默认查询（600519）、切换 AAPL（345.87 USD）
+与生成 3 只候选，控制台无错误。
 
 \begin{table}[h]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{0.92}
 \caption{功能与部署验证}\label{tab:verify}
-\vspace{-4pt}
+\vspace{-5pt}
 \begin{tabular}{@{}lll@{}}
 \toprule
 验证项 & 方法 & 结果 \\
@@ -106,16 +114,11 @@ uvicorn 监听 \texttt{0.0.0.0:22957}，由 systemd 用户服务守护并开启 
 \end{tabular}
 \end{table}
 
-\subsection{性能与部署}
-在本机对热态接口重复请求（查询 30 次、选股 15 次、目录 30 次），
-查询 $p_{50}=0.51$\,ms、$p_{95}=0.69$\,ms；选股 $p_{50}=0.96$\,ms、$p_{95}=1.30$\,ms；
-目录 $p_{50}=0.45$\,ms。延迟主要来自进程内计算，快照读取未构成瓶颈。
-线上地址 \url{http://bupt.ibyteai.com:22957/} 返回 200，页面标题与 API 均正常，
-校园网/VPN 可直接访问。
-
-\textbf{局限：}快照截至 2026-12-04，非实时行情；模型解读需配置
-\texttt{DEEPSEEK\_API\_KEY}，未配置时只展示规则结果；公开演示为无账户模式，
-账户与历史结果仅在本地/自托管且数据库可写时可用。
+对热态接口重复请求（查询 30 次、选股 15 次、目录 30 次）：查询 $p_{50}=0.51$\,ms、
+$p_{95}=0.69$\,ms；选股 $p_{50}=0.96$\,ms、$p_{95}=1.30$\,ms；目录 $p_{50}=0.45$\,ms。
+线上地址 \url{http://bupt.ibyteai.com:22957/} 返回 200，页面与 API 正常，校园网/VPN 可访问。
+\textbf{局限：}快照截至 2026-12-04，非实时行情；模型解读需配置 \texttt{DEEPSEEK\_API\_KEY}，
+未配置时只展示规则结果；公开演示为无账户模式，账户与历史结果仅在本地/自托管且数据库可写时可用。
 
 \section{结论}
 
