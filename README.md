@@ -7,11 +7,13 @@
 - **数据**：`app/data/` 内置 7 个标的的 20 条已核对收盘快照，离线可用；设置 `STOCKLENS_ONLINE=1` 可联网刷新
 - **测试**：`pytest` 覆盖查询、选股、鉴权和回显共 9 个用例
 
-> 在线演示：**<LIVE_URL>**（部署后更新）
+> 在线演示：**<http://bupt.ibyteai.com:22957/>**（校园网 / VPN 可直接访问）
 >
-> 代码仓库：**<REPO_URL>**
+> 代码仓库：**<https://github.com/mingrent39-a11y/stocklens>**
 
 ![行情台](docs/screenshot-home.png)
+
+![规则选股](docs/screenshot-live.png)
 
 ## 功能
 
@@ -54,7 +56,7 @@
 ## 本地运行
 
 ```bash
-git clone <REPO_URL>
+git clone https://github.com/mingrent39-a11y/stocklens.git
 cd stocklens
 ./run.sh                 # 自动建 venv、装依赖，打开 http://127.0.0.1:8766/
 ```
@@ -101,9 +103,31 @@ pytest -q
 
 ## 部署
 
-### Vercel（推荐，前后端同域）
+### 课程服务器（当前在线演示）
 
-1. 打开 <https://vercel.com/new/clone?repository-url=REPO_URL>，选择仓库并 Deploy。
+线上实例运行在课程 Ubuntu 22.04 主机上：
+
+- 地址：<http://bupt.ibyteai.com:22957/>（校园网 / VPN 可直接访问）
+- 运行方式：`uvicorn app.main:app --host 0.0.0.0 --port 22957`
+- 守护：systemd 用户服务 `stocklens.service`，已执行 `loginctl enable-linger`，注销或主机重启后自动恢复
+- 依赖：`python3 -m pip install --user -r requirements.txt`（该主机未装 `python3-venv`，采用用户级安装）
+
+仓库内已提供 `scripts/serve.sh` 和 `scripts/stocklens.service`：
+
+```bash
+git clone https://github.com/mingrent39-a11y/stocklens.git ~/stocklens
+cd ~/stocklens
+python3 -m pip install --user -r requirements.txt
+mkdir -p ~/.config/systemd/user
+cp scripts/stocklens.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now stocklens
+loginctl enable-linger "$USER"
+```
+
+### Vercel（前后端同域）
+
+1. 打开 <https://vercel.com/new/clone?repository-url=https://github.com/mingrent39-a11y/stocklens>，选择仓库并 Deploy。
 2. Vercel 自动识别 `app/main.py` 中的 FastAPI 实例，`public/` 由 CDN 托管。
 3. 无需数据库：Vercel 环境自动设置 `VERCEL=1`，账户功能关闭，选股免费开放。
 
@@ -150,7 +174,8 @@ stocklens/
 │   └── data/          # catalog + 7 个已核对快照
 ├── public/            # 前端（index.html / app.js / favicon）
 ├── tests/test_api.py
-├── report/report.tex  # 1 页课程报告（LaTeX）
+├── report/report.tex  # 1 页课程报告（LaTeX，report.pdf 为编译结果）
+├── scripts/           # 启动脚本与 systemd 单元
 ├── docs/              # 截图
 ├── vercel.json / render.yaml / Dockerfile
 └── run.sh

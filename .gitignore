@@ -13,3 +13,6 @@ report/*.out
 .vercel-global/
 .deploy_key
 .deploy_key.pub
+
+.campus_key
+.campus_key.pub
