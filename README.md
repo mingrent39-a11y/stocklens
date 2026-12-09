@@ -1,0 +1,161 @@
+# Stocklens · 股票行情台
+
+一个前后端分离的股票查询 Web 应用：输入股票 / 指数代码，后端返回已核对的日线收盘数据，前端绘制走势图；另附一个基于 20 日窗口的规则选股页面。
+
+- **前端**：原生 HTML / CSS / JavaScript，暗色金融风 UI，无构建步骤
+- **后端**：FastAPI（Python 3.9+），同一份代码可在本地、Docker、Render、Vercel 运行
+- **数据**：`app/data/` 内置 7 个标的的 20 条已核对收盘快照，离线可用；设置 `STOCKLENS_ONLINE=1` 可联网刷新
+- **测试**：`pytest` 覆盖查询、选股、鉴权和回显共 9 个用例
+
+> 在线演示：**<LIVE_URL>**（部署后更新）
+>
+> 代码仓库：**<REPO_URL>**
+
+![行情台](docs/screenshot-home.png)
+
+## 功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 代码查询 | `600519`、`AAPL`、`HSI`、`^IXIC` 等，支持 6 位数字或 1–5 位字母 |
+| 收盘走势 | 5 日 / 20 日切换，Canvas 手绘，含区间最高 / 最低 / 前收盘 |
+| 数据溯源 | 每个快照带 `source_url` 与 SHA-256，前端展示来源链接和核对状态 |
+| 规则选股 | 趋势强度 / 低波动 / 小回撤三种策略，返回排名、指标、入选理由与风险提示 |
+| 账户（可选） | 本地模式启用 SQLite 账户，可保存每个策略的最新结果；公开演示免登录 |
+| 连通性自检 | `GET /health`、`POST /echo`，与课程提供的 `test_server.py` 接口保持一致 |
+
+## 架构
+
+```text
+┌──────────────────────────────┐
+│ 浏览器                        │
+│ public/index.html + app.js   │
+│  · 查询表单 / Canvas 走势     │
+│  · 选股策略与候选卡片          │
+└──────────────┬───────────────┘
+               │ fetch /api/*  (JSON)
+┌──────────────▼───────────────┐
+│ FastAPI  app/main.py         │
+│  /api/catalog                │
+│  /api/stocks/{code}          │
+│  /api/screen                 │
+│  /api/auth/*  (可选)          │
+│  /health  /echo              │
+└──────┬───────────────┬───────┘
+       │               │
+┌──────▼──────┐  ┌─────▼──────────┐
+│ 行情快照     │  │ SQLite 账户     │
+│ app/data/*  │  │ stocklens.db   │
+└─────────────┘  └────────────────┘
+```
+
+前后端通过 HTTP + JSON 通信，互不共享进程状态；前端可用 `window.STOCKLENS_API_BASE` 指向独立部署的后端，后端也可用 `STOCKLENS_CORS_ORIGINS` 放行跨域来源。
+
+## 本地运行
+
+```bash
+git clone <REPO_URL>
+cd stocklens
+./run.sh                 # 自动建 venv、装依赖，打开 http://127.0.0.1:8766/
+```
+
+或手动：
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8766
+```
+
+- 页面：<http://127.0.0.1:8766/>
+- 接口文档：<http://127.0.0.1:8766/docs>
+- 健康检查：<http://127.0.0.1:8766/health>
+
+本地默认开启账户（SQLite，文件 `stocklens.db`）；公开演示用 `STOCKLENS_AUTH=off` 关闭。
+
+## 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/health` | `{"status":"ok"}` |
+| POST | `/echo` | 原样回显请求体与 Content-Type |
+| GET | `/api/catalog` | 标的目录、选股策略、是否启用账户 |
+| GET | `/api/stocks/{code}` | 单个标的的最新收盘、20 条日线与来源 |
+| POST | `/api/screen` | `{"strategy":"momentum","market":"all"}`，返回候选 |
+| GET | `/api/screen/latest` | 已登录用户最近一次选股结果 |
+| POST | `/api/auth/register` / `login` / `logout` | 账户（仅本地 / 自托管） |
+| GET | `/api/auth/me` | 当前用户；未启用账户时 `auth_enabled=false` |
+
+错误统一返回 `{"error": "..."}`，HTTP 状态码区分 400 / 401 / 403 / 404 / 429 / 503。
+
+## 测试
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+# 9 passed
+```
+
+覆盖：健康检查、目录、行情与指数别名、非法代码、公开选股、参数校验、回显、注册 / 登录 / 退出 / 结果缓存。
+
+## 部署
+
+### Vercel（推荐，前后端同域）
+
+1. 打开 <https://vercel.com/new/clone?repository-url=REPO_URL>，选择仓库并 Deploy。
+2. Vercel 自动识别 `app/main.py` 中的 FastAPI 实例，`public/` 由 CDN 托管。
+3. 无需数据库：Vercel 环境自动设置 `VERCEL=1`，账户功能关闭，选股免费开放。
+
+命令行部署：
+
+```bash
+npm i -g vercel
+vercel deploy --prod
+```
+
+### Render
+
+仓库已含 `render.yaml`，在 Render 选择 **New → Blueprint** 指向本仓库即可；启动命令为 `uvicorn app.main:app --host 0.0.0.0 --port $PORT`。
+
+### Docker
+
+```bash
+docker build -t stocklens .
+docker run -p 8000:8000 -e STOCKLENS_AUTH=off stocklens
+# 打开 http://127.0.0.1:8000/
+```
+
+## 环境变量
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `STOCKLENS_AUTH` | 本地 `on` / Vercel `off` | 是否启用账户与 SQLite |
+| `STOCKLENS_DB` | `./stocklens.db`（Vercel 为 `/tmp/stocklens.db`） | SQLite 路径 |
+| `STOCKLENS_ONLINE` | `0` | `1` 时联网刷新快照（失败自动回退） |
+| `STOCKLENS_CORS_ORIGINS` | 空 | 逗号分隔的跨域来源 |
+| `DEEPSEEK_API_KEY` | 空 | 可选，用于生成选股解读；未配置则只展示规则结果 |
+
+## 目录
+
+```text
+stocklens/
+├── app/
+│   ├── main.py        # FastAPI 路由与静态托管
+│   ├── quotes.py      # 快照读取 / 可选联网刷新
+│   ├── screen.py      # 规则选股引擎
+│   ├── accounts.py    # SQLite 账户、会话、结果缓存
+│   ├── ai.py          # 可选的模型解读
+│   ├── sources.py     # 行情来源抓取
+│   └── data/          # catalog + 7 个已核对快照
+├── public/            # 前端（index.html / app.js / favicon）
+├── tests/test_api.py
+├── report/report.tex  # 1 页课程报告（LaTeX）
+├── docs/              # 截图
+├── vercel.json / render.yaml / Dockerfile
+└── run.sh
+```
+
+## 数据与免责声明
+
+`app/data/*.json` 为课程演示用的历史收盘快照（截至 2026-12-04），来源写在每个文件的 `source_url` 中，并用 `history_sha256` 校验完整性。页面与报告中的收益、回撤均为历史样本计算，**不构成投资建议**。

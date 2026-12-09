@@ -1,0 +1,97 @@
+{
+  "defaultCode": "600519",
+  "stocks": {
+    "600519": {
+      "name": "贵州茅台",
+      "venue": "上交所",
+      "unit": "CNY",
+      "market": "CN",
+      "asset_type": "stock",
+      "source": {
+        "name": "准上市 · 近期行情",
+        "url": "https://www.zhunshangshi.com/hq/detail.php?ts_code=600519.SH",
+        "format": "zhunshangshi"
+      },
+      "kind": "historical"
+    },
+    "000858": {
+      "name": "五粮液",
+      "venue": "深交所",
+      "unit": "CNY",
+      "market": "CN",
+      "asset_type": "stock",
+      "source": {
+        "name": "准上市 · 近期行情",
+        "url": "https://www.zhunshangshi.com/hq/detail.php?ts_code=000858.SZ",
+        "format": "zhunshangshi"
+      },
+      "kind": "historical"
+    },
+    "601318": {
+      "name": "中国平安",
+      "venue": "上交所",
+      "unit": "CNY",
+      "market": "CN",
+      "asset_type": "stock",
+      "source": {
+        "name": "准上市 · 近期行情",
+        "url": "https://www.zhunshangshi.com/hq/detail.php?ts_code=601318.SH",
+        "format": "zhunshangshi"
+      },
+      "kind": "historical"
+    },
+    "AAPL": {
+      "name": "苹果公司",
+      "venue": "NASDAQ",
+      "unit": "USD",
+      "market": "US",
+      "asset_type": "stock",
+      "source": {
+        "name": "ChartExchange · 历史行情",
+        "url": "https://chartexchange.com/symbol/nasdaq-aapl/historical/",
+        "format": "chart_exchange"
+      },
+      "kind": "historical"
+    },
+    "MSFT": {
+      "name": "微软",
+      "venue": "NASDAQ",
+      "unit": "USD",
+      "market": "US",
+      "asset_type": "stock",
+      "source": {
+        "name": "ChartExchange · 历史行情",
+        "url": "https://chartexchange.com/symbol/nasdaq-msft/historical/",
+        "format": "chart_exchange"
+      },
+      "kind": "historical"
+    },
+    "HSI": {
+      "name": "恒生指数",
+      "venue": "香港市场",
+      "unit": "点",
+      "market": "HK",
+      "asset_type": "index",
+      "source": {
+        "name": "StockQuote · 历史点位",
+        "url": "https://www.stockquote.io/stocks/%5EHSI/history",
+        "format": "stockquote"
+      },
+      "kind": "historical"
+    },
+    "IXIC": {
+      "name": "纳斯达克综合指数",
+      "venue": "NASDAQ",
+      "unit": "点",
+      "market": "US",
+      "asset_type": "index",
+      "source": {
+        "name": "FRED · Nasdaq 每日收盘",
+        "url": "https://fred.stlouisfed.org/series/NASDAQCOM",
+        "format": "fred",
+        "series": "NASDAQCOM"
+      },
+      "kind": "historical"
+    }
+  }
+}

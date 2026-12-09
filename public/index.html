@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Stocklens 股票行情台：输入代码查看收盘价与走势，并按规则筛选候选股票。">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>股票行情台 · Stocklens</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #101416;
+  --surface: #171d20;
+  --line: #333c40;
+  --text: #f0f3f2;
+  --muted: #a7b1b5;
+  --lime: #d4fa82;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-weight: 400; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3, strong, b { font-weight: 400; }
+h1 { font-size: clamp(36px, 4vw, 52px); line-height: 1.2; letter-spacing: -.025em; }
+h2, h3 { font-size: 20px; }
+button, input { font: inherit; color: inherit; }
+button, .choice { cursor: pointer; }
+button { border: 0; }
+button:focus-visible, .choice:focus-within, .inputrow:focus-within {
+  outline: 2px solid var(--lime); outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+header { border-bottom: 1px solid var(--line); }
+.bar, main { width: min(calc(100% - 8.57vw), 1280px); margin-inline: auto; }
+.bar { min-height: 86px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 13px; font-size: 29px; font-weight: 350; }
+.logo { width: 41px; height: 41px; background: var(--lime); border-radius: 9px; display: flex; align-items: end; justify-content: center; gap: 3px; padding-bottom: 7px; }
+.logo i { width: 5px; height: 13px; background: #26351b; }
+.logo i:nth-child(2) { height: 21px; }
+.logo i:nth-child(3) { height: 29px; }
+nav { display: flex; gap: 8px; padding-right: 18px; }
+nav button, .period button { background: transparent; color: var(--muted); border-radius: 12px; padding: 8px 20px; }
+nav button[aria-pressed=true], .period button[aria-pressed=true] { background: #2a3336; color: var(--text); }
+nav button:hover, .period button:hover { color: white; background: #222b2e; }
+.account-nav { display: flex; align-items: center; gap: 4px; }
+.account-nav output { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.account-dialog { width: min(420px, calc(100% - 32px)); padding: 24px; color: var(--text); }
+.account-dialog::backdrop { background: rgb(0 0 0 / .65); }
+.account-dialog label { display: grid; gap: 6px; margin: 16px 0; }
+.account-dialog input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+.account-link { padding: 4px; color: var(--lime); background: transparent; }
+main { padding-block: 29px 55px; }
+.intro { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 30px; }
+.lead { color: var(--muted); font-size: 20px; margin-top: 12px; }
+.badge { border: 1px solid #596155; border-radius: 99px; padding: 7px 18px; color: #d8e5c9; background: #19201c; white-space: nowrap; }
+.ai-intro .badge { font-size: 18px; padding-inline: 20px; letter-spacing: .04em; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.ai-layout { display: grid; grid-template-columns: minmax(250px, 389fr) minmax(0, 871fr); gap: 21px; align-items: start; }
+.ai-controls { padding: 29px 26px 32px; }
+fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
+.choice { display: flex; gap: 13px; align-items: start; border: 1px solid var(--line); padding: 8px 17px; min-height: 73px; border-radius: 8px; font-size: 18px; }
+.choice + .choice { margin-top: 12px; }
+.choice:hover, .item:hover { background: #20292b; }
+.choice:has(:checked) { border-color: #81975d; background: #272f26; }
+.choice input { appearance: none; flex: 0 0 19px; height: 19px; margin: 8px 0 0; border: 2px solid var(--muted); border-radius: 50%; }
+.choice input:checked { border-color: var(--lime); background: radial-gradient(circle, var(--lime) 0 46%, transparent 49%); }
+.choice small, .reason-note, .meta, .axis, .venue { display: block; color: var(--muted); }
+.choice small { margin-top: 1px; font-size: 16px; }
+.go { border-radius: 8px; background: var(--lime); color: #192011; padding: 10px 20px; }
+.go:hover { background: #e1ffae; }
+.go:disabled { opacity: .6; cursor: default; }
+.ai-controls .go { margin-top: 34px; width: 100%; min-height: 55px; font-size: 20px; }
+.market-field { display: grid; gap: 8px; margin-bottom: 22px; }
+.market-field select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; color: inherit; font: inherit; padding: 10px 12px; }
+.market-field select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.result-cap { padding: 19px 33px; min-height: 76px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 20px; }
+.result-cap span { color: var(--muted); font-size: 16px; }
+.ai-body { padding: 27px 34px 21px 33px; }
+.ai-card + .ai-card { border-top: 1px solid var(--line); }
+.screen-basis { padding: 16px 34px; border-bottom: 1px solid var(--line); }
+.screen-basis .meta + .meta { margin-top: 6px; }
+.screen-source { color: var(--lime); }
+.screen-note { margin-bottom: 20px; }
+.ai-kicker { color: var(--lime); font-size: 20px; font-weight: 350; }
+.stock-name { font-size: 40px; line-height: 1.25; margin: 6px 0 14px; }
+.reason-note { font-size: 17px; }
+.evidence { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin: 22px 0; }
+.evidence div { border: 1px solid var(--line); border-radius: 12px; padding: 13px 19px; }
+.evidence small { display: block; font-size: 16px; color: var(--muted); }
+.evidence strong { display: block; margin-top: 3px; font-size: 30px; line-height: 1.4; font-variant-numeric: tabular-nums; font-weight: 350; }
+.ai-reason { white-space: pre-line; font-size: 20px; line-height: 1.65; margin: 10px 0 25px; }
+.riskline { border-left: 4px solid #be9c70; padding-left: 12px; margin-bottom: 25px; color: #d9c8b2; font-size: 18px; }
+.layout { display: grid; grid-template-columns: minmax(0,2fr) minmax(250px,1fr); gap: 20px; align-items: start; }
+.search { width: min(440px,48%); }
+.inputrow, .titleLine, .quoteTop, .chartHead, .sideHead, .item, .metric { display: flex; align-items: center; gap: 12px; }
+.inputrow { background: var(--surface); border: 1px solid var(--line); padding: 6px 6px 6px 15px; border-radius: 10px; }
+.inputrow input { width: 100%; min-width: 0; padding: 7px; border: 0; background: transparent; outline: 0; }
+.glass { width: 16px; height: 16px; border: 2px solid var(--muted); border-radius: 50%; position: relative; flex: none; }
+.glass::after { content: ""; position: absolute; width: 7px; height: 2px; background: var(--muted); right: -5px; bottom: -2px; transform: rotate(45deg); }
+.inputrow .go { white-space: nowrap; }
+.warning { color: #ffb69e; margin-top: 7px; }
+.quotePad, .side, .chartArea { padding: clamp(18px,2.5vw,32px); }
+.quoteTop, .chartHead, .sideHead, .item { justify-content: space-between; }
+.ticker { font-size: 26px; }
+.company, .unit, .count, .scale, .notice { color: var(--muted); }
+.metric { align-items: baseline; margin-top: 16px; }
+.big { font-size: clamp(42px,5.4vw,72px); line-height: 1.25; }
+.change span { margin-left: 8px; color: var(--muted); }
+.chartArea, .stats, .notice { border-top: 1px solid var(--line); }
+.period { display: flex; border: 1px solid var(--line); padding: 3px; border-radius: 8px; }
+.period button { border-radius: 5px; padding: 4px 10px; }
+.plot { margin-top: 20px; height: 184px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
+.plot canvas { width: 100%; height: 184px; display: block; }
+.scale { display: flex; flex-direction: column; justify-content: space-between; height: 184px; font-size: 12px; }
+.axis { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 16px 0; }
+.stats div { padding-inline: clamp(8px,2vw,28px); }
+.stats div + div { border-left: 1px solid var(--line); }
+.stats b { display: block; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.list { margin-top: 14px; }
+.item { text-align: left; padding: 14px 10px; width: 100%; background: transparent; border: 1px solid transparent; border-bottom-color: var(--line); }
+.item[aria-pressed=true] { background: #272f26; border-color: #81975d; border-radius: 8px; }
+.item small { display: block; color: var(--muted); }
+.amount { text-align: right; }
+.notice { font-size: 14px; margin-top: 18px; padding-top: 15px; }
+.empty { min-height: 320px; display: grid; align-content: center; justify-items: center; padding: 30px; text-align: center; }
+.empty p { overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 800px) {
+  .layout, .ai-layout { grid-template-columns: 1fr; }
+  .intro { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .search { width: 100%; }
+  .bar nav { padding-right: 0; }
+  .ai-controls { padding: 20px; }
+  legend { margin-bottom: 16px; }
+  .ai-controls .go { margin-top: 20px; }
+}
+@media (max-width: 560px) {
+  .bar { min-height: 0; flex-wrap: wrap; gap: 10px; padding-block: 12px; }
+  .brand { font-size: 22px; gap: 8px; }
+  .logo { width: 30px; height: 30px; gap: 2px; padding-bottom: 4px; border-radius: 6px; }
+  .logo i:nth-child(n) { width: 4px; height: 10px; }
+  .logo i:nth-child(2) { height: 15px; }
+  .logo i:last-child { height: 21px; }
+  nav { gap: 2px; }
+  nav button { font-size: 14px; padding: 7px 8px; border-radius: 7px; }
+  main { padding-block: 24px; }
+  .intro { margin-bottom: 20px; }
+  .lead, .ai-intro .badge, .choice small { font-size: 15px; }
+  .ai-body, .result-cap { padding: 18px; }
+  .result-cap { min-height: 60px; }
+  .stock-name { font-size: 32px; }
+  .evidence { gap: 8px; }
+  .evidence div { padding: 10px; }
+  .evidence small, .stats .meta { font-size: 14px; }
+  .evidence strong { font-size: 24px; }
+  .ai-reason, .riskline { font-size: 16px; }
+  .bar { flex-wrap: wrap; }
+  .account-nav output { max-width: 90px; }
+}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+        Stocklens
+      </div>
+      <nav aria-label="主导航">
+        <button id="deskTab" aria-pressed="true">
+          行情台
+        </button>
+        <button id="aiTab" aria-pressed="false">
+          AI 选股
+        </button>
+        <div class="account-nav">
+          <button id="openAuth" type="button" hidden>登录 / 注册</button>
+          <output id="accountName" hidden></output>
+          <button id="signOut" type="button" hidden>退出</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+  <dialog id="accountDialog" class="panel account-dialog" aria-labelledby="accountTitle">
+    <h2 id="accountTitle">登录</h2>
+    <form id="accountForm">
+      <label>用户名
+        <input name="username" autocomplete="username" autocapitalize="none" minlength="3" maxlength="32" required>
+      </label>
+      <label>密码
+        <input name="password" type="password" autocomplete="current-password" maxlength="128" required>
+      </label>
+      <p class="warning" id="accountError" role="alert" hidden></p>
+      <div class="account-actions">
+        <button class="go" id="accountSubmit" type="submit">登录</button>
+        <button class="account-link" id="switchAuth" type="button">注册账号</button>
+        <button class="account-link" id="closeAuth" type="button">关闭</button>
+      </div>
+    </form>
+  </dialog>
+  <main>
+    <section id="desk">
+      <div class="intro">
+        <div>
+          <h1>
+            股票行情台
+          </h1>
+          <p class="lead">
+            按代码查看股票收盘价、指数点位和走势。
+          </p>
+        </div>
+        <form id="search" class="search" novalidate>
+          <label class="sr" for="code">
+            股票或指数代码
+          </label>
+          <div class="inputrow">
+            <span class="glass" aria-hidden="true"></span>
+            <input id="code" placeholder="如 600519、AAPL、HSI" spellcheck="false" autocomplete="off" aria-describedby="error">
+            <button class="go">
+              查询
+            </button>
+          </div>
+          <p id="error" role="alert" class="warning" hidden>
+            请输入股票或指数代码
+          </p>
+        </form>
+      </div>
+      <div class="layout">
+        <article class="panel" aria-label="行情查询结果">
+          <section id="quote">
+            <div class="quotePad">
+              <div class="quoteTop">
+                <div class="titleLine">
+                  <h2 class="ticker" id="symbol"></h2>
+                  <span class="venue" id="venue"></span>
+                </div>
+                <span class="badge" id="quoteType"></span>
+              </div>
+              <div class="company" id="company"></div>
+              <div class="metric">
+                <strong class="big" id="price"></strong>
+                <span class="unit" id="currency"></span>
+              </div>
+              <div class="change" id="change"></div>
+              <p class="meta"><span id="quoteDate"></span><a id="source" target="_blank" rel="noopener noreferrer" style="color:var(--lime)" hidden></a></p>
+            </div>
+            <div class="chartArea">
+              <div class="chartHead">
+                <h3>
+                  收盘走势
+                </h3>
+                <div class="period" aria-label="显示区间">
+                  <button data-days="5" aria-pressed="true">
+                    5 日
+                  </button>
+                  <button data-days="20" aria-pressed="false">
+                    20 日
+                  </button>
+                </div>
+              </div>
+              <div class="plot">
+                <canvas id="chart" role="img"></canvas>
+                <div class="scale">
+                  <span id="ceiling"></span>
+                  <span id="middle"></span>
+                  <span id="floor"></span>
+                </div>
+              </div>
+              <div class="axis">
+                <span id="firstDay"></span>
+                <span id="endDay"></span>
+              </div>
+            </div>
+            <div class="stats">
+              <div>
+                <span class="meta">
+                  前收盘
+                </span>
+                <b id="prev"></b>
+              </div>
+              <div>
+                <span class="meta">
+                  区间最高收盘
+                </span>
+                <b id="high"></b>
+              </div>
+              <div>
+                <span class="meta">
+                  区间最低收盘
+                </span>
+                <b id="low"></b>
+              </div>
+            </div>
+          </section>
+          <div class="empty" id="empty" hidden>
+            <h2 id="stateTitle"></h2>
+            <p class="meta" id="stateText"></p>
+          </div>
+        </article>
+        <aside class="panel side">
+          <div class="sideHead">
+            <h2>
+              可查询股票与指数
+            </h2>
+            <span class="count" id="stockCount"></span>
+          </div>
+          <div class="list" id="list"></div>
+          <p class="notice">
+            历史收盘数据可在行情卡片上核对交易日期和来源。
+          </p>
+        </aside>
+      </div>
+      <div class="sr" id="announce" role="status" aria-live="polite"></div>
+    </section>
+    <section id="ai" hidden>
+      <div class="intro ai-intro">
+        <div>
+          <h1>
+            AI 选股
+          </h1>
+          <p class="lead">
+            用已接入个股的日线收盘数据筛选，查看排名依据和数据来源。
+          </p>
+        </div>
+        <span class="badge" id="aiMode">
+          正在读取配置…
+        </span>
+      </div>
+      <div class="ai-layout">
+        <form id="screenForm" class="panel ai-controls">
+          <fieldset disabled>
+            <legend>
+              选择筛选策略
+            </legend>
+            <label class="market-field" for="screenMarket">
+              市场范围
+              <select id="screenMarket" name="market"></select>
+            </label>
+            <div id="strategyChoices"></div>
+          </fieldset>
+          <button class="go" id="generateScreen" type="submit" disabled hidden>
+            生成候选
+          </button>
+          <button class="go" id="screenSignIn" type="button" hidden>登录后选股</button>
+        </form>
+        <section class="panel" id="screenPanel" aria-label="策略筛选结果">
+          <div class="result-cap">
+            <strong>
+              候选股票
+            </strong>
+            <span id="resultTag"></span>
+          </div>
+          <div class="screen-basis" id="aiBasis" hidden>
+            <p class="meta" id="aiScope"></p>
+            <p class="meta" id="aiModelStatus"></p>
+            <p class="meta" id="aiSavedAt"></p>
+            <p class="meta" id="aiRule"></p>
+          </div>
+          <div id="aiState" class="empty ai-empty">
+            <h2 id="aiStateTitle">等待筛选</h2>
+            <p class="meta" id="aiStateDetail">选择市场和策略后，点击「生成候选」。</p>
+          </div>
+          <div id="aiAnswer" hidden></div>
+          <template id="aiCandidate">
+            <article class="ai-body ai-card">
+              <span class="ai-kicker" data-field="symbol"></span>
+              <h2 class="stock-name" data-field="name"></h2>
+              <p class="reason-note" data-field="period"></p>
+              <div class="evidence" data-field="metrics"></div>
+              <h3>为什么入选</h3>
+              <p class="ai-reason" data-field="reason"></p>
+              <p class="ai-reason" data-field="insight" hidden></p>
+              <p class="riskline" data-field="risk"></p>
+              <div class="screen-note">
+                <a class="screen-source" data-field="source" target="_blank" rel="noopener noreferrer"></a>
+              </div>
+              <button class="go" type="button" data-field="quote">查看行情</button>
+            </article>
+          </template>
+        </section>
+      </div>
+      <p id="aiStatus" class="sr" role="status"></p>
+    </section>
+  </main>
+<script src="app.js"></script>
+</body>
+</html>
