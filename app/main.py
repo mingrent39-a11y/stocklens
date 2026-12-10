@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
 import os
+import sqlite3
 from threading import Lock
 import time
 from urllib.parse import urlsplit
@@ -24,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from . import accounts
 from .accounts import AccountError, COOKIE_NAME, SESSION_SECONDS
 from .ai import explain_screen, model_configured
+from .announcements import SourceUnavailable, normalize_query, search_announcements
 from .catalog import default_code, public_catalog, stocks
 from .config import PUBLIC_DIR, auth_enabled, cors_origins, flag
 from .quotes import QuoteUnavailable, quote, resolve_code
@@ -223,6 +225,21 @@ def get_stock(code: str):
 @app.get('/api/auth/me')
 def auth_me(request: Request):
     return {'user': current_user(request), 'auth_enabled': auth_enabled()}
+
+
+@app.get('/api/announcements')
+def get_announcements(q: str):
+    try:
+        query = normalize_query(q)
+    except ValueError as exc:
+        raise ApiError(400, str(exc)) from exc
+    try:
+        return search_announcements(query)
+    except SourceUnavailable as exc:
+        raise ApiError(503, str(exc)) from exc
+    except (OSError, sqlite3.Error) as exc:
+        logger.exception('公告存储失败')
+        raise ApiError(503, '公告暂时无法保存，请稍后再试。') from exc
 
 
 @app.post('/api/auth/register')

@@ -51,6 +51,9 @@ function renderQuote(stock){
     link.href = stock.source.url;
     link.textContent = stock.source.name+(stock.asset_type === 'index' ? '（核对收盘点位）' : '（核对收盘价）');
   }
+  const announcements = byId('quoteAnnouncements');
+  announcements.hidden = !/^\d{6}$/.test(code) || stock.asset_type !== 'stock';
+  announcements.href = '#announcements?q=' + encodeURIComponent(code);
   byId('empty').hidden=true;byId('quote').hidden=false;
   const prevLabel = prev === undefined ? '—' : format(prev);
   for(const [id,value] of Object.entries({symbol:code,company:stock.name,venue:stock.venue,currency:stock.unit,price:format(current),prev:prevLabel}))byId(id).textContent=value;
@@ -105,20 +108,22 @@ function addStock(code, stock){
   btn.lastElementChild.querySelector('small').textContent = stock.unit;
   btn.onclick=()=>query(code);byId('list').append(btn);
 }
+const pageTitles = { desk: '股票行情台', ai: 'AI 选股', announcements: '场外信息' };
 function view(page){
-  for(const key of ['desk','ai']){
+  for(const key of Object.keys(pageTitles)){
     byId(key).hidden=key!==page;
     byId(key+'Tab').setAttribute('aria-pressed',String(key===page));
   }
-  const titles = { desk: '股票行情台', ai: 'AI 选股' };
-  document.title = titles[page] + ' · Stocklens';
+  document.title = pageTitles[page] + ' · Stocklens';
   if (page === 'desk') draw();
 }
 function readRoute() {
-  const route = location.hash.slice(1);
-  view(['desk', 'ai'].includes(route) ? route : 'desk');
+  const [route, params] = location.hash.slice(1).split('?');
+  view(Object.hasOwn(pageTitles, route) ? route : 'desk');
+  const keyword = new URLSearchParams(params).get('q');
+  if (route === 'announcements' && keyword) void loadAnnouncements(keyword);
 }
-for (const key of ['desk', 'ai']) {
+for (const key of Object.keys(pageTitles)) {
   byId(key + 'Tab').addEventListener('click', () => { location.hash = key; });
 }
 window.addEventListener('hashchange', readRoute);
@@ -126,6 +131,117 @@ byId('search').onsubmit=e=>{e.preventDefault();query(byId('code').value)};byId('
 const periods=document.querySelectorAll('[data-days]');for(const btn of periods)btn.onclick=()=>{days=Number(btn.dataset.days);for(const b of periods)b.setAttribute('aria-pressed',String(b===btn));draw()};
 window.addEventListener('resize',draw);
 
+const announcementForm = byId('announcementForm');
+const announcementQuery = byId('announcementQuery');
+let announcementRequest;
+const announcementModes = {
+  live: '本次联网抓取',
+  cache: '近期抓取缓存',
+  stale: '来源暂不可用 · 上次抓取',
+  snapshot: '来源暂不可用 · 已核对的历史快照',
+};
+const announcementTextSources = {
+  pdf_first_page: 'PDF 首页',
+  snapshot_excerpt: 'PDF 原文摘录',
+  search_excerpt: '公告检索摘要',
+  title: '公告标题',
+};
+const announcementTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short',
+});
+
+function showAnnouncement(item, selected) {
+  for (const button of byId('announcementList').children) {
+    button.setAttribute('aria-pressed', String(button === selected));
+  }
+  byId('announcementMeta').textContent = [
+    item.code, item.company, item.published_date, announcementTextSources[item.text_source],
+  ].filter(Boolean).join(' · ');
+  byId('announcementTitle').textContent = item.title;
+  byId('announcementLink').href = item.source_url;
+  byId('announcementRawTitle').textContent = item.raw.announcementTitle;
+  byId('announcementCleanTitle').textContent = item.title;
+  for (const [id, value] of [
+    ['announcementRawText', item.raw_text], ['announcementCleanText', item.text],
+  ]) {
+    const field = byId(id);
+    field.textContent = value;
+    field.hidden = !value;
+  }
+  byId('announcementRawFields').textContent = JSON.stringify(item.raw, null, 2);
+}
+
+function renderAnnouncements(result) {
+  const list = byId('announcementList');
+  list.replaceChildren();
+  for (const item of result.items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'announcement-item';
+    const title = document.createElement('span');
+    title.textContent = item.title;
+    const meta = document.createElement('small');
+    meta.textContent = [item.company, item.code, item.published_date].filter(Boolean).join(' · ');
+    button.append(title, meta);
+    button.addEventListener('click', () => showAnnouncement(item, button));
+    list.append(button);
+  }
+  const { received, duplicates, discarded, limited } = result.stats;
+  byId('announcementCount').textContent = result.items.length + ' 条公告';
+  byId('announcementProcessing').textContent = [
+    '采集 ' + received, '去重 ' + duplicates,
+    discarded && '筛除 ' + discarded, limited && '另有 ' + limited + ' 条未展示',
+  ].filter(Boolean).join(' · ');
+  byId('announcementSource').textContent = [
+    result.source, announcementModes[result.mode], announcementTime.format(new Date(result.collected_at)),
+  ].join(' · ');
+  showAnnouncement(result.items[0], list.firstElementChild);
+  byId('announcementResults').hidden = false;
+  byId('announcementStatus').hidden = true;
+}
+
+async function loadAnnouncements(keyword) {
+  announcementRequest?.abort();
+  const controller = new AbortController();
+  announcementRequest = controller;
+  announcementQuery.value = keyword;
+  const status = byId('announcementStatus');
+  byId('announcementResults').hidden = true;
+  status.hidden = false;
+  status.dataset.kind = '';
+  status.textContent = '正在向巨潮资讯查询公告…';
+  try {
+    const response = await fetch(api('/api/announcements?' + new URLSearchParams({q: keyword})), {
+      signal: controller.signal,
+    });
+    const result = await response.json();
+    if (controller.signal.aborted) return;
+    if (!response.ok) {
+      status.dataset.kind = 'error';
+      status.textContent = result.error || '公告查询失败，请稍后再试。';
+    } else if (!result.items.length) {
+      status.textContent = '近半年没有匹配的 A 股公告，请试试其他代码或关键词。';
+    } else {
+      renderAnnouncements(result);
+    }
+  } catch {
+    if (controller.signal.aborted) return;
+    status.dataset.kind = 'error';
+    status.textContent = '无法读取公告，请确认服务已启动后重试。';
+  }
+}
+
+announcementForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const keyword = announcementQuery.value.trim();
+  if (!keyword) {
+    announcementQuery.focus();
+    return;
+  }
+  const route = '#announcements?' + new URLSearchParams({q: keyword});
+  if (location.hash === route) void loadAnnouncements(keyword);
+  else location.hash = route;
+});
 
 const screenForm = byId('screenForm');
 const accountDialog = byId('accountDialog');

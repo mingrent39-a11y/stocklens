@@ -1,4 +1,9 @@
 """End-to-end API tests for the Stocklens backend."""
+import json
+import sqlite3
+from urllib.error import URLError
+from urllib.parse import parse_qs
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -58,6 +63,79 @@ def test_index_alias(client):
 def test_invalid_and_unknown_codes(client):
     assert client.get('/api/stocks/abc$').status_code == 400
     assert client.get('/api/stocks/ZZZZ').status_code == 404
+
+
+def test_announcement_collection_deduplicates_and_persists(client, monkeypatch, tmp_path):
+    from app import announcements
+    import pymupdf
+
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((45, 45), 'Board   resolution')
+        pdf = doc.tobytes()
+
+    record = {
+        'secCode': '600519', 'secName': '贵州茅台',
+        'announcementTitle': '贵州茅台：<em>董事会</em>&nbsp;决议公告',
+        'adjunctUrl': 'finalpage/2026-11-28/123.PDF',
+    }
+    duplicate = dict(record, adjunctUrl='finalpage/2026-11-28/124.PDF',
+                     announcementTitle='贵州茅台：董事会决议公告')
+    other = dict(record, secCode='000858', adjunctUrl='finalpage/2026-11-28/125.PDF')
+    forwarded = []
+
+    def read_test_source(request, byte_limit, timeout):
+        if request.full_url == announcements.SEARCH_URL:
+            keyword = parse_qs(request.data.decode())['searchkey'][0]
+            forwarded.append(keyword)
+            return json.dumps({'announcements': [record, duplicate, other]}).encode()
+        assert request.full_url in {announcements.PDF_ROOT + row['adjunctUrl'] for row in (record, other)}
+        return pdf
+
+    monkeypatch.setattr(announcements, 'read_source', read_test_source)
+    result = client.get('/api/announcements', params={'q': '６００５１９'}).json()
+    assert result['mode'] == 'live'
+    assert result['stats'] == {'received': 3, 'duplicates': 1, 'discarded': 1, 'limited': 0}
+    item, = result['items']
+    assert item['raw'] == record
+    assert item['title'] == '董事会 决议公告'
+    assert item['raw_text'] != item['text']
+    assert item['text'] == 'Board resolution'
+    assert item['text_source'] == 'pdf_first_page'
+
+    cached = client.get('/api/announcements?q=600519').json()
+    assert cached['mode'] == 'cache'
+    assert cached['items'] == result['items']
+    keyword = client.get('/api/announcements', params={'q': '董事会'}).json()
+    assert len(keyword['items']) == 2
+    assert forwarded == ['600519', '董事会']
+    with sqlite3.connect(tmp_path / 'demo.db') as db:
+        assert db.execute('SELECT COUNT(*) FROM announcements').fetchone()[0] == 2
+        db.execute("UPDATE announcement_searches SET collected_at='2000-01-01T00:00:00+00:00'")
+
+    def unavailable(*args):
+        raise URLError('simulated outage')
+
+    monkeypatch.setattr(announcements, 'read_source', unavailable)
+    stale = client.get('/api/announcements?q=600519').json()
+    assert stale['mode'] == 'stale'
+    assert stale['items'] == result['items']
+
+
+def test_announcement_source_unavailable(client, monkeypatch):
+    from app import announcements
+
+    def unavailable(*args):
+        raise URLError('simulated outage')
+
+    monkeypatch.setattr(announcements, 'read_source', unavailable)
+    assert client.get('/api/announcements?q=600').status_code == 400
+    assert client.get('/api/announcements', params={'q': '中期分红'}).status_code == 503
+    snapshot = client.get('/api/announcements', params={'q': '贵州茅台'}).json()
+    assert snapshot['mode'] == 'snapshot'
+    assert len(snapshot['items']) == 4
+    assert all(item['source_url'].startswith(announcements.PDF_ROOT) for item in snapshot['items'])
+    assert all(item['raw_text'] != item['text'] for item in snapshot['items'])
 
 
 def test_public_screening_without_login(client):

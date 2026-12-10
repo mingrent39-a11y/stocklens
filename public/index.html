@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Stocklens 股票行情台：输入代码查看收盘价与走势，并按规则筛选候选股票。">
+  <meta name="description" content="Stocklens 股票行情台，提供日线行情、A 股公告查询和规则选股。">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <title>股票行情台 · Stocklens</title>
   <style>
@@ -129,8 +129,42 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
 .notice { font-size: 14px; margin-top: 18px; padding-top: 15px; }
 .empty { min-height: 320px; display: grid; align-content: center; justify-items: center; padding: 30px; text-align: center; }
 .empty p { overflow-wrap: anywhere; max-width: 100%; }
+.announcement-search { width: min(100%, 630px); }
+.announcement-search .inputrow { width: 100%; }
+.announcement-search .meta { margin-top: 8px; font-size: 14px; }
+.announcement-quote-link { display: inline-block; margin-top: 10px; }
+.announcement-status { margin-top: 28px; padding: 18px 22px; }
+.announcement-status[data-kind=error] { color: #ffb69e; }
+.announcement-results { margin-top: 24px; }
+.announcement-stats { padding: 14px 18px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
+.announcement-stats strong { color: var(--lime); }
+.announcement-stats .meta { font-size: 14px; }
+.announcement-layout { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.3fr); gap: 16px; align-items: start; }
+.announcement-list { padding: 16px 12px 12px; }
+.announcement-list h2 { padding: 0 9px 12px; font-size: 17px; }
+.announcement-item { display: grid; width: 100%; text-align: left; padding: 11px 9px; gap: 5px; row-gap: 4px; background: transparent; border-radius: 8px; border: 1px solid transparent; }
+.announcement-item + .announcement-item { margin-top: 3px; }
+.announcement-item:hover { background: #20292b; }
+.announcement-item[aria-pressed=true] { border-color: #657752; background: #252e25; }
+.announcement-item small { color: var(--muted); font-size: 12px; }
+.announcement-detail { padding: clamp(16px, 2.3vw, 26px); }
+.announcement-detail header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding-bottom: 16px; }
+.announcement-detail h2 { font-size: clamp(18px, 2.25vw, 25px); margin-top: 4px; }
+.announcement-detail .meta { font-size: 13px; }
+.announcement-detail a { align-self: start; }
+.announcement-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.announcement-version { background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--line); min-width: 0; }
+.announcement-version:last-child { border-color: #44543a; }
+.announcement-version h3 { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.announcement-version:last-child h3 { color: var(--lime); }
+.announcement-version strong { display: block; overflow-wrap: anywhere; }
+.announcement-text { margin: 8px 0 0; font: inherit; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 285px; overflow: auto; }
+.announcement-version .announcement-text { padding-top: 8px; border-top: 1px solid var(--line); }
+.announcement-raw-fields { margin-top: 13px; font-size: 13px; color: var(--muted); }
+.announcement-raw-fields summary { cursor: pointer; }
+.announcement-raw-fields pre { padding: 10px; border-radius: 8px; background: var(--bg); }
 @media (max-width: 800px) {
-  .layout, .ai-layout { grid-template-columns: 1fr; }
+  .layout, .ai-layout, .announcement-layout { grid-template-columns: 1fr; }
   .intro { align-items: flex-start; flex-direction: column; gap: 14px; }
   .search { width: 100%; }
   .bar nav { padding-right: 0; }
@@ -160,6 +194,8 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
   .ai-reason, .riskline { font-size: 16px; }
   .bar { flex-wrap: wrap; }
   .account-nav output { max-width: 90px; }
+  .bar nav { flex-wrap: wrap; }
+  .announcement-comparison { grid-template-columns: 1fr; }
 }
   </style>
 </head>
@@ -181,6 +217,7 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
         <button id="aiTab" aria-pressed="false">
           AI 选股
         </button>
+        <button id="announcementsTab" aria-pressed="false">场外信息</button>
         <div class="account-nav">
           <button id="openAuth" type="button" hidden>登录 / 注册</button>
           <output id="accountName" hidden></output>
@@ -251,6 +288,7 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
               </div>
               <div class="change" id="change"></div>
               <p class="meta"><span id="quoteDate"></span><a id="source" target="_blank" rel="noopener noreferrer" style="color:var(--lime)" hidden></a></p>
+              <a class="screen-source announcement-quote-link" id="quoteAnnouncements" hidden>查看公司公告</a>
             </div>
             <div class="chartArea">
               <div class="chartHead">
@@ -388,6 +426,62 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
         </section>
       </div>
       <p id="aiStatus" class="sr" role="status"></p>
+    </section>
+    <section id="announcements" hidden>
+      <div class="intro">
+        <div>
+          <h1>场外信息</h1>
+          <p class="lead">查询 A 股上市公司公告，核对原始文本与清洗结果。</p>
+        </div>
+      </div>
+      <form id="announcementForm" class="announcement-search">
+        <label class="sr" for="announcementQuery">A 股代码或关键词</label>
+        <div class="inputrow">
+          <span class="glass" aria-hidden="true"></span>
+          <input id="announcementQuery" type="search" maxlength="60" required placeholder="股票代码、公司名或公告关键词">
+          <button class="go" type="submit">抓取公告</button>
+        </div>
+        <p class="meta">例如 <a class="screen-source" href="#announcements?q=600519">600519 贵州茅台</a>、中期分红</p>
+      </form>
+      <p class="panel announcement-status" id="announcementStatus" role="status">输入股票代码或关键词，查询近半年公告。</p>
+      <div class="announcement-results" id="announcementResults" hidden>
+        <div class="panel announcement-stats" id="announcementStats" role="status">
+          <strong id="announcementCount"></strong>
+          <span class="meta" id="announcementProcessing"></span>
+          <span class="meta" id="announcementSource"></span>
+        </div>
+        <div class="announcement-layout">
+          <section class="panel announcement-list" aria-labelledby="announcementListHeading">
+            <h2 id="announcementListHeading">公告列表</h2>
+            <div id="announcementList"></div>
+          </section>
+          <article class="panel announcement-detail" aria-labelledby="announcementTitle">
+            <header>
+              <div>
+                <p class="meta" id="announcementMeta"></p>
+                <h2 id="announcementTitle"></h2>
+              </div>
+              <a class="screen-source" id="announcementLink" target="_blank" rel="noopener noreferrer">查看公告原文</a>
+            </header>
+            <div class="announcement-comparison">
+              <section class="announcement-version">
+                <h3>清洗前</h3>
+                <strong id="announcementRawTitle"></strong>
+                <pre class="announcement-text" id="announcementRawText" tabindex="0"></pre>
+              </section>
+              <section class="announcement-version">
+                <h3>清洗后</h3>
+                <strong id="announcementCleanTitle"></strong>
+                <pre class="announcement-text" id="announcementCleanText" tabindex="0"></pre>
+              </section>
+            </div>
+            <details class="announcement-raw-fields">
+              <summary>查看原始字段 JSON</summary>
+              <pre class="announcement-text" id="announcementRawFields" tabindex="0"></pre>
+            </details>
+          </article>
+        </div>
+      </div>
     </section>
   </main>
 <script src="app.js"></script>
