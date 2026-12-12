@@ -28,6 +28,7 @@ from .ai import explain_screen, model_configured
 from .announcements import SourceUnavailable, normalize_query, search_announcements
 from .catalog import default_code, public_catalog, stocks
 from .config import PUBLIC_DIR, auth_enabled, cors_origins, flag
+from .market import market
 from .quotes import QuoteUnavailable, quote, resolve_code
 from .screen import MARKETS, STRATEGIES, WINDOW, screen_quotes, strategy_catalog
 
@@ -299,6 +300,18 @@ async def screen(request: Request):
     result['saved_at'] = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
     result['cached'] = False
     return result
+
+
+@app.get('/api/market/{code}')
+def chart_data(code: str, period: str = 'day'):
+    try:
+        return market(code, period)
+    except ValueError:
+        raise ApiError(400, '请输入沪深 A 股六位代码，周期支持 day 或 m1。')
+    except LookupError:
+        raise ApiError(404, '未取得有效行情，请核对股票代码或稍后重试。')
+    except OSError:
+        raise ApiError(502, '腾讯证券暂时无法连接，请稍后刷新。')
 
 
 if PUBLIC_DIR.is_dir() and not flag('VERCEL'):

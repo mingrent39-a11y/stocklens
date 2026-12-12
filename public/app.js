@@ -108,7 +108,7 @@ function addStock(code, stock){
   btn.lastElementChild.querySelector('small').textContent = stock.unit;
   btn.onclick=()=>query(code);byId('list').append(btn);
 }
-const pageTitles = { desk: '股票行情台', ai: 'AI 选股', announcements: '场外信息' };
+const pageTitles = { market: 'K 线看板', desk: '股票行情台', ai: 'AI 选股', announcements: '场外信息' };
 function view(page){
   for(const key of Object.keys(pageTitles)){
     byId(key).hidden=key!==page;
@@ -116,10 +116,11 @@ function view(page){
   }
   document.title = pageTitles[page] + ' · Stocklens';
   if (page === 'desk') draw();
+  if (page === 'market') openMarket();
 }
 function readRoute() {
   const [route, params] = location.hash.slice(1).split('?');
-  view(Object.hasOwn(pageTitles, route) ? route : 'desk');
+  view(Object.hasOwn(pageTitles, route) ? route : 'market');
   const keyword = new URLSearchParams(params).get('q');
   if (route === 'announcements' && keyword) void loadAnnouncements(keyword);
 }

@@ -187,3 +187,32 @@ def test_auth_flow_and_saved_screen(auth_client):
                              json={'username': 'student', 'password': 'a-long-password'})
     assert login.status_code == 200
     assert auth_client.get('/api/auth/me').json()['user']['username'] == 'student'
+
+
+def test_market_features(client, monkeypatch):
+    from io import BytesIO
+    from app import market
+
+    rows = [[f'2026-01-{i:02}', i, i, i, i, 100] for i in range(1, 21)]
+    rows[-1][-1] = 200
+    payload = {'data': {'sh600519': {'qt': {'sh600519': ['1', '贵州茅台', '600519']}, 'day': rows}}}
+    monkeypatch.setattr(market, '_cache', market.OrderedDict())
+    monkeypatch.setattr(market, 'urlopen', lambda *a, **kw: BytesIO(json.dumps(payload).encode()))
+    bars = client.get('/api/market/600519').json()['bars']
+    assert 'ma5' not in bars[3] and 'upper' not in bars[18]
+    assert bars[-1]['ma5'] == 18 and bars[-1]['ma20'] == 10.5
+    assert bars[-1]['upper'] == 22.0326 and bars[-1]['lower'] == -1.0326
+    assert bars[1]['macd'] == 0.1276
+    assert bars[-1]['spike'] and not bars[-2]['spike']
+
+
+def test_minute_sessions_and_validation(client):
+    from app.market import parse
+
+    data = {'sz000001': {'qt': {'sz000001': ['1', '平安银行', '000001']},
+                         'm1': [[t, 12, 13, 14, 11, 50] for t in ('202612101500', '202612110931')]}}
+    bars = parse(data, 'sz000001', 'm1')['bars']
+    assert len(bars) == 1 and bars[0]['time'] == '2026-12-11 09:31'
+    assert bars[0]['high'] == 14 and bars[0]['low'] == 11
+    assert client.get('/api/market/600519?period=bad').status_code == 400
+    assert client.get('/api/market/abc').status_code == 400

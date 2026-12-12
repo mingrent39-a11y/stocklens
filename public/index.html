@@ -197,6 +197,20 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
   .bar nav { flex-wrap: wrap; }
   .announcement-comparison { grid-template-columns: 1fr; }
 }
+  
+#market {font-variant-numeric:tabular-nums}
+.mrow {display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#market h1 {font-size:30px}
+#market small,#marketStatus,#readout {color:var(--muted);font-size:14px}
+#market form {max-width:100%;width:305px}
+#market input {width:0;flex:1}
+.mpanel {background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:18px 0;padding:18px}
+#ticker {font-size:24px}
+#ticker b {font-size:32px;margin-left:16px}
+#readout {margin:14px 0 0;min-height:22px}
+#kchart {height:clamp(490px,62vh,750px)}
+#marketStatus {margin-top:10px}
+@media(max-width:700px){.mpanel{padding:10px} #ticker b{font-size:23px;margin-left:6px} #ticker{font-size:19px} #market form{width:100%} .mrow{gap:8px}}
   </style>
 </head>
 <body>
@@ -211,7 +225,8 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
         Stocklens
       </div>
       <nav aria-label="主导航">
-        <button id="deskTab" aria-pressed="true">
+        <button id="marketTab" aria-pressed="true">K 线看板</button>
+        <button id="deskTab" aria-pressed="false">
           行情台
         </button>
         <button id="aiTab" aria-pressed="false">
@@ -244,7 +259,31 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
     </form>
   </dialog>
   <main>
-    <section id="desk">
+    <section id="market">
+      <div class="mrow">
+        <h1>沪深 A 股看板</h1>
+        <form id="marketSearch" class="inputrow">
+          <span class="glass"></span>
+          <input id="symbol" aria-label="沪深股票代码" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="600519" placeholder="六位股票代码">
+          <button class="go">查询</button>
+        </form>
+      </div>
+      <div class="mpanel">
+        <div class="mrow">
+          <div id="ticker"></div>
+          <div class="period">
+            <button data-cycle="day" aria-pressed="true">日线</button>
+            <button data-cycle="m1" aria-pressed="false">分时 · 1 分钟</button>
+          </div>
+        </div>
+        <div id="marketStatus" role="status"></div>
+        <div id="readout"></div>
+        <div id="kchart" role="img" aria-label="价格、成交量和 MACD 联动图"></div>
+        <small>点击图例切换指标 · 滚轮缩放，拖动平移 · 金色菱形表示成交量达到此前 5 根均量的 2 倍</small>
+      </div>
+      <small>数据来自腾讯证券，可能延迟。日线不复权，分时每分钟刷新。红涨绿跌按开收价比较，仅用于课程展示。</small>
+    </section>
+    <section id="desk" hidden>
       <div class="intro">
         <div>
           <h1>
@@ -484,6 +523,8 @@ legend { padding: 0; font-size: 22px; margin-bottom: 27px; }
       </div>
     </section>
   </main>
+<script src="echarts.min.js"></script>
+<script src="market.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
